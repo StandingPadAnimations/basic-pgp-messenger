@@ -60,6 +60,9 @@ func main() {
 		if text == "/quit" {
 			break
 		}
-		p.broadcast(fmt.Sprintf("[%s]: %s", *name, text))
+
+		msg := fmt.Sprintf("[%s]: %s", *name, text)
+		p.broadcast(msg)
+		fmt.Println(msg)
 	}
 }
