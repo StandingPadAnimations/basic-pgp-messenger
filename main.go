@@ -17,11 +17,14 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"flag"
 	"fmt"
 	"log"
 	"os"
+	"os/signal"
 	"strings"
+	"syscall"
 )
 
 func main() {
@@ -30,12 +33,17 @@ func main() {
 	peerAddr := flag.String("peer", "", "address to connect to")
 	flag.Parse()
 
+	ctx, stop := signal.NotifyContext(context.Background(),
+		os.Interrupt,
+		syscall.SIGTERM)
+	defer stop()
+
 	p := newPeer(*name)
 	if err := p.listen(*listenAddr); err != nil {
 		log.Fatalf("Error listening on %s: %v\n", *listenAddr, err)
 	}
 	if *peerAddr != "" {
-		go p.dial(*peerAddr)
+		go p.dial(ctx, *peerAddr)
 	}
 
 	stdin := bufio.NewScanner(os.Stdin)

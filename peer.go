@@ -17,11 +17,13 @@ package main
 
 import (
 	"bufio"
+	"context"
 	"fmt"
 	"io"
 	"log"
 	"net"
 	"sync"
+	"time"
 )
 
 type Peer struct {
@@ -84,13 +86,29 @@ func (p *Peer) listen(addr string) error {
 	return nil
 }
 
-func (p *Peer) dial(addr string) {
-	conn, err := net.Dial("tcp", addr)
-	if err != nil {
-		log.Printf("Error dialing %s: %v\n", addr, err)
-		return
+func (p *Peer) dial(ctx context.Context, addr string) {
+	delay := 250 * time.Millisecond
+	const maxDelay = 5 * time.Second
+	for {
+		var d net.Dialer
+		conn, err := d.DialContext(ctx, "tcp", addr)
+		if err == nil {
+			go p.handleConnection(conn)
+			return
+		}
+		if ctx.Err != nil {
+			return
+		}
+
+		timer := time.NewTimer(delay)
+		select {
+		case <-ctx.Done():
+			timer.Stop()
+			return
+		case <-timer.C:
+		}
+		delay = min(delay*2, maxDelay)
 	}
-	go p.addConn(conn)
 }
 
 func (p *Peer) handleConnection(conn net.Conn) {
